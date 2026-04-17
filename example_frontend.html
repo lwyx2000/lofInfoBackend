@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LOF基金数据展示</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 
+                         'Microsoft YaHei', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            color: white;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .search-box {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+            display: flex;
+            gap: 10px;
+        }
+
+        .search-box input {
+            flex: 1;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 5px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+
+        .search-box input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .search-box button {
+            padding: 12px 30px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        .search-box button:hover {
+            background: #5568d3;
+        }
+
+        .stats {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+        }
+
+        .stat-item {
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 2em;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .stat-label {
+            color: #666;
+            margin-top: 5px;
+        }
+
+        .fund-list {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .fund-item {
+            padding: 15px 20px;
+            border-bottom: 1px solid #f0f0f0;
+            cursor: pointer;
+            transition: background 0.3s;
+            display: grid;
+            grid-template-columns: 100px 1fr 100px 100px;
+            gap: 15px;
+            align-items: center;
+        }
+
+        .fund-item:hover {
+            background: #f8f9ff;
+        }
+
+        .fund-item:last-child {
+            border-bottom: none;
+        }
+
+        .fund-code {
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .fund-name {
+            color: #333;
+        }
+
+        .fund-nav {
+            text-align: right;
+        }
+
+        .nav-value {
+            font-size: 1.2em;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .fund-change {
+            text-align: right;
+            font-weight: bold;
+        }
+
+        .positive {
+            color: #f44336;
+        }
+
+        .negative {
+            color: #4caf50;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: white;
+            font-size: 1.2em;
+        }
+
+        .error {
+            background: #ffebee;
+            color: #c62828;
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+        }
+
+        .empty {
+            text-align: center;
+            padding: 40px;
+            color: #999;
+        }
+
+        @media (max-width: 768px) {
+            .fund-item {
+                grid-template-columns: 1fr;
+                gap: 10px;
+            }
+
+            .fund-nav, .fund-change {
+                text-align: left;
+            }
+
+            h1 {
+                font-size: 1.8em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📊 LOF基金数据平台</h1>
+
+        <div class="search-box">
+            <input type="text" id="searchInput" placeholder="搜索基金代码或名称..." />
+            <button onclick="searchFunds()">搜索</button>
+        </div>
+
+        <div id="errorMsg"></div>
+
+        <div class="stats" id="statsBox" style="display: none;">
+            <div class="stat-item">
+                <div class="stat-value" id="fundCount">-</div>
+                <div class="stat-label">基金总数</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="navCount">-</div>
+                <div class="stat-label">净值记录</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="tradingCount">-</div>
+                <div class="stat-label">交易记录</div>
+            </div>
+        </div>
+
+        <div class="fund-list" id="fundList">
+            <div class="loading">加载中...</div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:8000';
+
+        // 页面加载时获取数据
+        window.addEventListener('DOMContentLoaded', () => {
+            loadStats();
+            loadFunds();
+            
+            // 回车搜索
+            document.getElementById('searchInput').addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    searchFunds();
+                }
+            });
+        });
+
+        // 加载统计信息
+        async function loadStats() {
+            try {
+                const response = await fetch(`${API_BASE}/api/v1/stats`);
+                const result = await response.json();
+                
+                if (result.code === 200) {
+                    document.getElementById('fundCount').textContent = result.data.fund_count.toLocaleString();
+                    document.getElementById('navCount').textContent = result.data.nav_record_count.toLocaleString();
+                    document.getElementById('tradingCount').textContent = result.data.trading_record_count.toLocaleString();
+                    document.getElementById('statsBox').style.display = 'grid';
+                }
+            } catch (error) {
+                console.error('加载统计信息失败:', error);
+            }
+        }
+
+        // 加载基金列表
+        async function loadFunds(keyword = '', limit = 20) {
+            const fundListEl = document.getElementById('fundList');
+            fundListEl.innerHTML = '<div class="loading">加载中...</div>';
+
+            try {
+                const params = new URLSearchParams({ limit });
+                if (keyword) params.append('keyword', keyword);
+
+                const response = await fetch(`${API_BASE}/api/v1/funds?${params}`);
+                const result = await response.json();
+
+                if (result.code !== 200) {
+                    throw new Error(result.message);
+                }
+
+                displayFunds(result.data);
+            } catch (error) {
+                showError('加载基金列表失败: ' + error.message);
+                fundListEl.innerHTML = '<div class="empty">加载失败，请刷新重试</div>';
+            }
+        }
+
+        // 显示基金列表
+        async function displayFunds(funds) {
+            const fundListEl = document.getElementById('fundList');
+
+            if (!funds || funds.length === 0) {
+                fundListEl.innerHTML = '<div class="empty">未找到匹配的基金</div>';
+                return;
+            }
+
+            let html = '';
+            
+            // 并行获取每只基金的摘要信息
+            const fundPromises = funds.map(async (fund) => {
+                try {
+                    const response = await fetch(`${API_BASE}/api/v1/funds/${fund.fund_code}/summary`);
+                    const result = await response.json();
+                    return result.code === 200 ? result.data : fund;
+                } catch (error) {
+                    return fund;
+                }
+            });
+
+            const fundDetails = await Promise.all(fundPromises);
+
+            fundDetails.forEach(fund => {
+                const nav = fund.latest_nav || {};
+                const trading = fund.latest_trading || {};
+                const changePercent = nav.daily_growth_rate || trading.change_percent;
+                
+                let changeClass = '';
+                let changeText = '-';
+                
+                if (changePercent !== null && changePercent !== undefined) {
+                    changeClass = changePercent >= 0 ? 'positive' : 'negative';
+                    changeText = (changePercent >= 0 ? '+' : '') + changePercent.toFixed(2) + '%';
+                }
+
+                html += `
+                    <div class="fund-item" onclick="showFundDetail('${fund.fund_code}')">
+                        <div class="fund-code">${fund.fund_code}</div>
+                        <div class="fund-name">${fund.fund_name}</div>
+                        <div class="fund-nav">
+                            <div class="nav-value">${nav.unit_nav ? nav.unit_nav.toFixed(4) : '-'}</div>
+                        </div>
+                        <div class="fund-change ${changeClass}">${changeText}</div>
+                    </div>
+                `;
+            });
+
+            fundListEl.innerHTML = html;
+        }
+
+        // 搜索基金
+        function searchFunds() {
+            const keyword = document.getElementById('searchInput').value.trim();
+            loadFunds(keyword, 20);
+        }
+
+        // 显示基金详情（简单实现，可以扩展为弹窗或新页面）
+        function showFundDetail(fundCode) {
+            alert(`查看基金 ${fundCode} 的详细信息
+
+可以扩展为：
+- 弹窗显示详细数据
+- 跳转到详情页
+- 显示净值走势图等`);
+        }
+
+        // 显示错误信息
+        function showError(message) {
+            const errorMsgEl = document.getElementById('errorMsg');
+            errorMsgEl.innerHTML = `<div class="error">${message}</div>`;
+            
+            setTimeout(() => {
+                errorMsgEl.innerHTML = '';
+            }, 5000);
+        }
+    </script>
+</body>
+</html>

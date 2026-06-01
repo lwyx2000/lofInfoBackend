@@ -45,7 +45,7 @@ app.add_middleware(
 
 @app.on_event("startup")
 async def startup_event():
-    """应用启动时初始化连接池
+    """应用启动时初始化连接池并采集LOF基金列表入库
     
     配置说明：
     - max_connections=3: DuckDB是嵌入式数据库，不需要太多并发连接
@@ -57,6 +57,21 @@ async def startup_event():
     )
     status = pool.get_pool_status()
     logger.info(f"数据库连接池已启动: {status}")
+
+    # 启动时初始化数据库表并采集LOF基金列表入库
+    try:
+        db = DatabaseManager()
+        db.create_tables()
+        logger.info("数据库表初始化完成")
+        count = db.init_fund_list()
+        if count > 0:
+            logger.info(f"启动时成功导入 {count} 只LOF基金")
+        else:
+            logger.info("LOF基金列表已存在，跳过初始化")
+    except Exception as e:
+        logger.error(f"启动时初始化失败: {e}")
+    finally:
+        db.close()
 
 
 @app.on_event("shutdown")
@@ -137,6 +152,12 @@ async def root():
 async def health_check():
     """健康检查"""
     return {"status": "healthy"}
+
+
+@app.get("/healthz", tags=["基础"])
+async def healthz():
+    """监控健康检查端点"""
+    return {"status": "ok"}
 
 
 @app.get("/api/v1/pool-status", tags=["基础"])

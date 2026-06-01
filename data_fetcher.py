@@ -184,13 +184,3 @@ class LOFDataFetcher:
 
         return results
 
-
-if __name__ == "__main__":
-    # 测试
-    fetcher = LOFDataFetcher()
-
-    # 获取LOF基金列表
-    print("正在获取LOF基金列表...")
-    lof_list = fetcher.get_lof_list()
-    print(f"共获取到 {len(lof_list)} 只LOF基金")
-    print(lof_list.head())
